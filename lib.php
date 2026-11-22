@@ -773,15 +773,20 @@ function interactivevideo_page_lists_activities() {
     }
 
     // A real site home is not an AJAX request. Under AJAX, path-site comes from the
-    // $PAGE->set_url('/') hack in core_get_fragment, which is shared by the course editor's
-    // cm and section fragments (they do draw the cards) and by the course overview fragment.
-    // The overview table only lists activities that have a view URL, so keep it there.
+    // $PAGE->set_url('/') hack in core_external::get_fragment(), which is shared by the course
+    // editor's cm and section fragments (they do draw the cards) and by the course overview
+    // fragment. The overview table only lists activities that have a view URL, so keep it there.
     if (!defined('AJAX_SCRIPT') || !AJAX_SCRIPT) {
         return true;
     }
-    foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
-        if (($frame['function'] ?? '') === 'course_output_fragment_course_overview') {
-            return false;
+
+    // Match on get_fragment()'s own arguments, not on the overview callback being in the stack:
+    // get_fragment() renders the page header before calling back, and a course index drawn in
+    // that header already builds this activity's dynamic data, which is then kept for the request.
+    foreach (debug_backtrace() as $frame) {
+        if (($frame['class'] ?? '') === 'core_external' && $frame['function'] === 'get_fragment') {
+            $args = $frame['args'] ?? [];
+            return ($args[0] ?? '') !== 'core_course' || ($args[1] ?? '') !== 'course_overview';
         }
     }
 
