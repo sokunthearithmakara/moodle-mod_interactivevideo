@@ -750,7 +750,8 @@ function interactivevideo_afterlink(cm_info $cm) {
  * anything casts the URL to a string.
  *
  * Covers course/view.php and the site home, which is the same listing rendered at a different
- * page type.
+ * page type, plus the course editor's cm and section fragments. Excludes the course overview
+ * fragment (course/overview.php), whose table drops any activity without a view URL.
  *
  * @return bool
  */
@@ -764,7 +765,27 @@ function interactivevideo_page_lists_activities() {
     // service and does want the cards, so web services cannot be excluded as a class.
     $classes = (string) $PAGE->bodyclasses;
 
-    return strpos($classes, 'path-course-view') !== false || strpos($classes, 'path-site') !== false;
+    if (strpos($classes, 'path-course-view') !== false) {
+        return true;
+    }
+    if (strpos($classes, 'path-site') === false) {
+        return false;
+    }
+
+    // A real site home is not an AJAX request. Under AJAX, path-site comes from the
+    // $PAGE->set_url('/') hack in core_get_fragment, which is shared by the course editor's
+    // cm and section fragments (they do draw the cards) and by the course overview fragment.
+    // The overview table only lists activities that have a view URL, so keep it there.
+    if (!defined('AJAX_SCRIPT') || !AJAX_SCRIPT) {
+        return true;
+    }
+    foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+        if (($frame['function'] ?? '') === 'course_output_fragment_course_overview') {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
