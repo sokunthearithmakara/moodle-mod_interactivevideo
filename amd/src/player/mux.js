@@ -204,6 +204,21 @@ class Mux {
     }
 
     /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const parsed = parseUrl(url);
+        if (!parsed) {
+            return '';
+        }
+        this.playbackId = parsed.playbackId;
+        return this.thumbnailUrl(parsed.attributes);
+    }
+
+    /**
      * Get the video information without loading a full player.
      *
      * @param {string} url - The Mux watch URL.

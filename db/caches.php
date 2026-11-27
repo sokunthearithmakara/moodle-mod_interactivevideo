@@ -46,6 +46,14 @@ $definitions = [
         'simpledata' => false,
         'staticacceleration' => true,
     ],
+    // Provider metadata relayed to the players by ajax.php get_from_url. Embeds outside the
+    // activity (filter_iv) are viewed often, so each viewer must not refetch it.
+    'iv_provider_responses' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => true,
+        'ttl' => 3600,
+    ],
     'iv_plugins_catalog' => [
         'mode' => cache_store::MODE_APPLICATION,
         'simplekeys' => true,

@@ -25,6 +25,7 @@ import $ from 'jquery';
 import {dispatchEvent} from 'core/event_dispatcher';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 import fetchOembed from 'mod_interactivevideo/player/oembed';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 class Dyntube {
@@ -45,6 +46,21 @@ class Dyntube {
         };
         this.live = false; // Added flag for live video support
     }
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /(?:videos\.dyntube\.com|dyntube\.com)\/(?:videos|iframes)\/([^/?#]+)/.exec(url);
+        if (!match) {
+            return '';
+        }
+        const watch = `https://videos.dyntube.com/videos/${match[1]}`;
+        return fetchThumbnail(`https://videos.dyntube.com/oembed/oembed.json?url=${encodeURIComponent(watch)}`);
+    }
+
     /**
      * Get information about the video
      * @param {string} url
@@ -221,7 +237,6 @@ class Dyntube {
         await new Promise(waitForDyntube);
 
         player[node].on("ready", function() {
-            player[node].play(); // We need to play the video to get the duration.
             self.currentTime = start || 0;
             self.paused = true;
             self.ended = false;

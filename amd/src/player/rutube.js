@@ -25,6 +25,7 @@ import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 import {get_string as getString} from 'core/str';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 
@@ -37,11 +38,26 @@ class Rutube {
         this.useAnimationFrame = true;
         this.frequency = 0.25;
         this.support = {
-            playbackrate: false,
+            playbackrate: true,
             quality: true,
             password: false,
         };
     }
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /rutube\.ru\/video\/(?:private\/)?([^/?#]+)/.exec(url);
+        if (!match) {
+            return '';
+        }
+        const key = /[?&]p=([^&#]+)/.exec(url);
+        return fetchThumbnail(`https://rutube.ru/api/play/options/${match[1]}${key ? `?p=${key[1]}` : ''}`);
+    }
+
     async getInfo(url, node) {
         this.node = node;
         const _this = this;
@@ -162,6 +178,18 @@ class Rutube {
             let html = $(data.html);
             self.aspectratio = html.attr('width') / html.attr('height');
             self.title = data.title;
+            // Several tracks can share a language (a manual one and an automatic one), so tracks
+            // are told apart by Rutube's subtitle id, which player:setCaption also takes.
+            self.captions = (data.captions || []).filter((caption) => caption.sub_id).map((caption) => ({
+                code: String(caption.sub_id),
+                label: caption.langTitle || caption.code || String(caption.sub_id),
+            }));
+            self.caption = '';
+            // The track the activity asked for, kept until the player reports it: the player applies
+            // its own remembered track once its captions load, which overrides an earlier choice.
+            self.wantedCaption = null;
+            self.captionRetries = 0;
+            let captionsSent = false;
             let iframeurl = `https://rutube.ru/play/embed/${videoId}${privateKey != '' ? `?p=${privateKey}` : ''}`;
             $(`#${node}`).replaceWith(`<iframe id="player" src="${iframeurl}" frameBorder="0" allow="clipboard-write; autoplay"
                  webkitAllowFullScreen mozallowfullscreen allowFullScreen></iframe>`);
@@ -169,6 +197,7 @@ class Rutube {
             player[node] = document.getElementById('player');
             self.player = player[node];
             self.currentQuality = 'auto';
+            self.rate = 1;
             window.addEventListener('message', function(event) {
                 var message = '';
                 try {
@@ -191,7 +220,7 @@ class Rutube {
                                 self.seek(self.start);
                                 self.ended = false;
                                 self.paused = false;
-                                self.sendEvent('iv:playerPlaying', {time: currentTime, rate: 1}, self.node);
+                                self.sendEvent('iv:playerPlaying', {time: currentTime, rate: self.rate}, self.node);
                                 return;
                             }
                             if (!self.ended && currentTime >= self.end) {
@@ -204,7 +233,7 @@ class Rutube {
                             self.ended = false;
                             self.sendEvent('iv:playerPlaying', {
                                 time: currentTime,
-                                rate: 1,
+                                rate: self.rate,
                             }, self.node);
                         } else if (message.data.state === 'paused' || message.data.state === 'pause') {
                             self.paused = true;
@@ -217,6 +246,24 @@ class Rutube {
                         break;
                     case 'player:ready':
                         self.sendEvent('iv:playerReady', null, self.node);
+                        if (!captionsSent) {
+                            captionsSent = true;
+                            self.sendEvent('iv:playerLoaded', {tracks: self.captions, reloaded: false}, self.node);
+                        }
+                        break;
+                    case 'player:changeCaption':
+                        // Also sent when the viewer picks a track in the player's own menu.
+                        self.caption = message.data.enabled ? String(message.data.current) : '';
+                        if (self.wantedCaption === null || self.wantedCaption === self.caption) {
+                            self.wantedCaption = null;
+                        } else if (self.captionRetries++ < 3) {
+                            self.sendCaption(self.wantedCaption);
+                        }
+                        break;
+                    case 'player:playbackSpeedChanged':
+                        // Also sent when the viewer picks a speed in the player's own menu.
+                        self.rate = Number(message.data.speed) || 1;
+                        self.sendEvent('iv:playerRateChange', {rate: self.rate}, self.node);
                         break;
                     case 'player:currentTime':
                         self.currentTime = message.data.time;
@@ -405,8 +452,12 @@ class Rutube {
      */
     setRate(rate) {
         if (!player[this.node]) {
-            return;
+            return 1;
         }
+        // Not in Rutube's own embed documentation; player 2.92.0-embed and later accept it.
+        // The player confirms with player:playbackSpeedChanged, which updates this.rate.
+        this.doCommand({type: 'player:setPlaybackSpeed', data: {speed: Number(rate)}});
+        this.rate = Number(rate);
         return rate;
     }
     /**
@@ -414,7 +465,7 @@ class Rutube {
      * @return {Number}
      */
     getRate() {
-        return 1;
+        return this.rate || 1;
     }
     /**
      * Mutes the Rutube player by setting the volume to 0.
@@ -463,11 +514,39 @@ class Rutube {
     }
 
     /**
-     * Set subtitle of the video (NOT IMPLEMENTED)
-     *  @param {String} language
+     * Show a caption track, or hide captions.
+     *
+     * player:setCaption is not in Rutube's own embed documentation.
+     *
+     * @param {String} track The track's Rutube subtitle id, or '' to hide captions.
+     * @return {String} The track shown.
      */
-    async setCaption(language) {
-        return false;
+    async setCaption(track) {
+        if (!player[this.node]) {
+            return '';
+        }
+        track = track ? String(track) : '';
+        this.wantedCaption = track;
+        this.captionRetries = 0;
+        this.sendCaption(track);
+        return track;
+    }
+
+    /**
+     * Send a caption track to the player.
+     *
+     * @param {String} track The track's Rutube subtitle id, or '' to hide captions.
+     */
+    sendCaption(track) {
+        if (track) {
+            this.doCommand({type: 'player:setCaption', data: {current: Number(track), enabled: true}});
+            return;
+        }
+        // Turning captions off still names a track; any of the video's tracks will do.
+        const current = this.caption || (this.captions?.[0]?.code ?? '');
+        if (current) {
+            this.doCommand({type: 'player:setCaption', data: {current: Number(current), enabled: false}});
+        }
     }
 
     /**

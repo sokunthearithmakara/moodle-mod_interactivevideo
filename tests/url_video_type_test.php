@@ -97,6 +97,30 @@ final class url_video_type_test extends \basic_testcase {
     }
 
     /**
+     * Panopto links are recognised wherever the id sits in the query string.
+     */
+    public function test_panopto_id_anywhere_in_query(): void {
+        $base = 'https://howtovideos.hosted.panopto.com/Panopto/Pages/Viewer.aspx?';
+        $id = '0cb60937-70d6-4a96-97cc-af1c01587b48';
+        $this->assertSame('panopto', interactivevideo_get_type_from_url($base . 'id=' . $id));
+        $this->assertSame('panopto', interactivevideo_get_type_from_url($base . 'id=' . $id . '&start=0'));
+        $this->assertSame('panopto', interactivevideo_get_type_from_url($base . 'start=5&id=' . $id));
+        // A parameter that only ends in "id" is not the id.
+        $this->assertSame('', interactivevideo_get_type_from_url($base . 'folderid=' . $id));
+    }
+
+    /**
+     * Bunny Stream links on the mediadelivery.net player hosts are recognised.
+     */
+    public function test_bunnystream_hosts(): void {
+        $id = '3f2bd49c-0496-4fc4-ad42-026f09d474ea';
+        $embed = "https://iframe.mediadelivery.net/embed/51808/$id?autoplay=false&loop=true";
+        $this->assertSame('bunnystream', interactivevideo_get_type_from_url($embed));
+        $this->assertSame('bunnystream', interactivevideo_get_type_from_url("https://iframe.mediadelivery.net/watch/51808/$id"));
+        $this->assertSame('bunnystream', interactivevideo_get_type_from_url("https://player.mediadelivery.net/embed/51808/$id"));
+    }
+
+    /**
      * Both copies of the accepted-extension list must stay identical.
      *
      * lib.php holds the list twice — once in interactivevideo_dndupload_handle() and once in

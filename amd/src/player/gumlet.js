@@ -24,9 +24,9 @@
  * setPlaybackRate/getPlaybackRate and the playbackRateChange event, which is what lets this
  * player advertise support.playbackrate. Its methods are promise-based, not callback-based.
  *
- * Quality stays unsupported: Gumlet exposes resolution only as the read-only qualityChange
- * notification, with no setQuality or rendition list, and the plugin's quality menu needs
- * both getQualities() and setQuality().
+ * Quality stays unsupported: the player has no setQuality or rendition list, and the plugin's
+ * quality menu needs both getQualities() and setQuality(). The SDK lists a qualityChange event,
+ * but the player does not send it.
  *
  * @module     mod_interactivevideo/player/gumlet
  * @copyright  2026 Sokunthearith Makara <sokunthearithmakara@gmail.com>
@@ -251,7 +251,7 @@ class Gumlet {
         this.support = {
             hideControls: true,
             playbackrate: true,
-            // Gumlet reports resolution changes but offers no setter or rendition list.
+            // Gumlet offers no quality setter or rendition list.
             quality: false,
             password: false,
         };
@@ -279,6 +279,21 @@ class Gumlet {
             this.aspectratio = data.width / data.height;
         }
         return Boolean(data.title);
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const parsed = parseUrl(url);
+        if (!parsed) {
+            return '';
+        }
+        const data = await fetchMeta(parsed.assetId);
+        return (data && !data.error && data.thumbnail_url) || '';
     }
 
     /**

@@ -45,10 +45,10 @@ switch ($action) {
         echo interactivevideo_util::format_content($text, 1, $contextid);
         break;
     case 'get_from_url':
-        require_capability('mod/interactivevideo:view', $context);
+        interactivevideo_util::require_player_access($context);
         $url = required_param('url', PARAM_URL);
         // Only the metadata endpoints of the supported video providers may be fetched.
-        echo \mod_interactivevideo\local\remote_fetcher::fetch(
+        echo \mod_interactivevideo\local\remote_fetcher::fetch_cached(
             $url,
             \mod_interactivevideo\local\remote_fetcher::get_provider_hosts()
         );
@@ -436,7 +436,7 @@ switch ($action) {
         echo json_encode(['status' => 'success', 'type' => $type]);
         break;
     case 'get_vdocipher':
-        require_capability('mod/interactivevideo:view', $context);
+        interactivevideo_util::require_player_access($context);
         $key = get_config('mod_interactivevideo', 'auth_vdocipher');
         // Constrain the id to the documented format so it cannot alter the request path.
         $videoid = required_param('videoid', PARAM_ALPHANUMEXT);

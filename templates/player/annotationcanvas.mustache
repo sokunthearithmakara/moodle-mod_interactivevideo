@@ -17,10 +17,18 @@
 {{!
     @template mod_interactivevideo/player/annotationcanvas
 
-    TODO describe template annotationcanvas
+    The video canvas: the player, with the site-wide watermark appended last.
 
     Example context (json):
     {
+        "html5": true,
+        "watermark": {
+            "text": "Jane Doe",
+            "color": "#ffffff",
+            "opacity": 0.5,
+            "size": 3,
+            "position": "right-bottom"
+        }
     }
 }}
 
@@ -32,4 +40,12 @@
     {{^html5}}
     <div id="player" class="p-0" role="application" aria-label="{{#str}}player, mod_interactivevideo{{/str}}"></div>
     {{/html5}}
+    {{#watermark}}
+    <div class="iv-watermark iv-watermark-{{position}}" aria-hidden="true"
+         style="--iv-wm-color: {{color}}; --iv-wm-opacity: {{opacity}}; --iv-wm-size: {{size}};">
+        <div class="iv-watermark-box">
+            <span class="iv-watermark-text">{{text}}</span>
+        </div>
+    </div>
+    {{/watermark}}
 </div>

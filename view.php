@@ -515,6 +515,7 @@ $datafortemplate = [
         || get_config('mod_interactivevideo', 'enableembedly'),
     "courseindex" => $courseindex,
     "hascourseindex" => !empty($courseindex) && $rendernav,
+    "watermark" => \mod_interactivevideo\local\watermark::for_user($USER),
 ];
 
 // The activity's outcomes, and where the learner stands on each. Both screens are rendered

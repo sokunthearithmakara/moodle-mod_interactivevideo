@@ -24,6 +24,7 @@
 import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 var player = {};
 class BunnyStream {
@@ -36,9 +37,19 @@ class BunnyStream {
         this.frequency = 0.25;
         this.support = {
             hideControls: false,
-            playbackrate: false,
+            playbackrate: true,
             quality: false,
         };
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        return fetchThumbnail(`https://video.bunnycdn.com/OEmbed?url=${encodeURIComponent(url)}`);
     }
 
     async getInfo(url, node) {
@@ -50,7 +61,7 @@ class BunnyStream {
         // URL: https://iframe.mediadelivery.net/watch/501013/66a7eb77-5878-4fde-8dc0-926a3c7f51bf
         // URL: https://player.mediadelivery.net/embed/501013/66a7eb77-5878-4fde-8dc0-926a3c7f51bf?autoplay=1
 
-        let regex = /https?:\/\/iframe|player\.mediadelivery\.net\/(?:embed|watch|play)\/\d+\/([a-zA-Z0-9-]+)/i;
+        let regex = /https?:\/\/(?:iframe|player)\.mediadelivery\.net\/(?:embed|watch|play)\/\d+\/([a-zA-Z0-9-]+)/i;
         var match = regex.exec(url);
         var videoId = match ? match[1] : null;
         this.videoId = videoId;
@@ -85,7 +96,10 @@ class BunnyStream {
         self.posterImage = data.thumbnail_url;
 
         // Replace 'iframe.' with 'player.' in the HTML.
-        data.html = data.html.replace(/iframe\./g, 'player.');
+        data.html = data.html.replace(/iframe\./g, 'player.')
+            // The oEmbed HTML asks for autoplay. The video would then start before the player
+            // API attaches, its play event is missed and the player never reports ready.
+            .replace(/([?&])autoplay=true/gi, '$1autoplay=false');
         let $parent = $(`#${node}`).parent();
         $(`#${node}`)
             .replaceWith(data.html);
@@ -133,7 +147,7 @@ class BunnyStream {
         // URL: https://iframe.mediadelivery.net/embed/501013/66a7eb77-5878-4fde-8dc0-926a3c7f51bf
         // URL: https://iframe.mediadelivery.net/watch/501013/66a7eb77-5878-4fde-8dc0-926a3c7f51bf
         // URL: https://player.mediadelivery.net/embed/397733/9ab497c4-557a-4ed1-b2b8-a0693fdff84f
-        let regex = /https?:\/\/iframe|player\.mediadelivery\.net\/(?:embed|watch|play)\/\d+\/([a-zA-Z0-9-]+)/i;
+        let regex = /https?:\/\/(?:iframe|player)\.mediadelivery\.net\/(?:embed|watch|play)\/\d+\/([a-zA-Z0-9-]+)/i;
         var match = regex.exec(url);
         var videoId = match ? match[1] : null;
         this.videoId = videoId;
@@ -170,7 +184,10 @@ class BunnyStream {
         self.aspectratio = data.width / data.height;
 
         // Replace 'iframe.' with 'player.' in the HTML.
-        data.html = data.html.replace(/iframe\./g, 'player.');
+        data.html = data.html.replace(/iframe\./g, 'player.')
+            // The oEmbed HTML asks for autoplay. The video would then start before the player
+            // API attaches, its play event is missed and the player never reports ready.
+            .replace(/([?&])autoplay=true/gi, '$1autoplay=false');
 
         let $parent = $(`#${node}`).parent();
         $(`#${node}`)
@@ -179,6 +196,7 @@ class BunnyStream {
         $parent.removeClass('d-none w-0');
         $('.video-block, #video-block').remove();
         player[node] = new window.playerjs.Player(document.getElementById(node));
+        self.rate = 1;
 
         player[node].on('ready', () => {
             self.start = start || 0;
@@ -227,7 +245,7 @@ class BunnyStream {
             });
 
             player[node].on('timeupdate', (data) => {
-                self.sendEvent('iv:playerPlaying', {time: data.seconds, rate: 1}, self.node);
+                self.sendEvent('iv:playerPlaying', {time: data.seconds, rate: self.rate}, self.node);
                 if (data.seconds >= self.end) {
                     self.ended = true;
                     player[node].pause();
@@ -243,6 +261,13 @@ class BunnyStream {
                     self.sendEvent('iv:playerSeek', {time: value}, self.node);
                 });
 
+            });
+
+            // Not in the player.js standard; Bunny's player sends it, with the new rate,
+            // also when the viewer picks a speed in the player's own menu.
+            player[node].on('playbackratechange', (rate) => {
+                self.rate = Number(rate) || 1;
+                self.sendEvent('iv:playerRateChange', {rate: self.rate}, self.node);
             });
         });
     }
@@ -402,11 +427,17 @@ class BunnyStream {
         if (!player[this.node]) {
             return rate;
         }
+        // The embed.ly client lists only the player.js standard methods, so send it directly.
+        player[this.node].send({method: 'setPlaybackRate', value: Number(rate)});
         return rate;
     }
 
+    /**
+     * Get playback rate of the video
+     * @return {Number}
+     */
     getRate() {
-        return 1;
+        return this.rate || 1;
     }
 
     /**

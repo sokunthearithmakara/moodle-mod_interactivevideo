@@ -24,6 +24,7 @@
 import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
+import {fetchPageImage} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 
@@ -40,6 +41,16 @@ class Kinescope {
             password: true,
         };
         this.frequency = 0.3;
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        return fetchPageImage(url);
     }
 
     async getInfo(url, node) {

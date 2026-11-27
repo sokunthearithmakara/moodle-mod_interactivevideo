@@ -859,6 +859,58 @@ html:has(.path-mod-interactivevideo) {
     justify-content: center;
 }
 
+/* Site-wide watermark: a click-through layer fitted to the video, whose text scales with the video width. */
+.path-mod-interactivevideo #annotation-canvas .iv-watermark {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+    container-type: size;
+}
+
+/* The video's own rectangle inside the canvas, the same way a letterboxed player fits it. */
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-box {
+    display: flex;
+    flex: none;
+    width: min(100cqw, 100cqh * (var(--iv-ratio, 16 / 9)));
+    height: min(100cqh, 100cqw / (var(--iv-ratio, 16 / 9)));
+    container-type: inline-size;
+}
+
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-left-top .iv-watermark-box {
+    justify-content: flex-start;
+    align-items: flex-start;
+}
+
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-left-bottom .iv-watermark-box {
+    justify-content: flex-start;
+    align-items: flex-end;
+}
+
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-right-top .iv-watermark-box {
+    justify-content: flex-end;
+    align-items: flex-start;
+}
+
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-right-bottom .iv-watermark-box {
+    justify-content: flex-end;
+    align-items: flex-end;
+}
+
+.path-mod-interactivevideo #annotation-canvas .iv-watermark-text {
+    margin: 2cqw;
+    color: var(--iv-wm-color);
+    opacity: var(--iv-wm-opacity);
+    font-size: calc(var(--iv-wm-size) * 1cqw);
+    line-height: 1;
+    white-space: nowrap;
+    text-shadow: 0 0 0.1em rgba(0, 0, 0, 0.4);
+}
+
 .path-mod-interactivevideo [data-groupname="supportedlinks"],
 .path-mod-interactivevideo #fitem_id_nametip,
 .path-mod-interactivevideo #fitem_id_starttip,
@@ -2445,6 +2497,10 @@ body:has(.modtype_interactivevideo) .toast-wrapper {
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
 }
 
+.path-mod-interactivevideo:has(#sticky-footer) .iv-sidebar {
+    z-index: 1051;
+}
+
 .path-mod-interactivevideo.embed-mode:not(.showcontrols) .iv-sidebar {
     max-height: calc(var(--ivdvh) - 55px);
 }
@@ -3588,7 +3644,7 @@ body:has(.modtype_interactivevideo) .toast-wrapper {
 
 .activity.modtype_interactivevideo .image-container:hover,
 .activity.modtype_interactivevideo .image-container.hovered {
-    transform: scale3d(1.05, 1.05, 1.05);
+    transform: translateY(-0.25rem);
     z-index: 3;
 }
 

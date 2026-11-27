@@ -23,6 +23,7 @@
 import {dispatchEvent} from 'core/event_dispatcher';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 import fetchOembed from 'mod_interactivevideo/player/oembed';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 
@@ -53,7 +54,20 @@ class Vimeo {
             const path = parsed.pathname.split('/').filter(Boolean);
             let id = '';
             let hash = parsed.searchParams.get('h') || '';
-            if (parsed.hostname === 'player.vimeo.com' && path[0] === 'video') {
+            // The id is the first numeric segment, so channel, group and showcase URLs such as
+            // /channels/staffpicks/123 or /showcase/9/video/123 resolve too. An unlisted video's
+            // hash follows the id: /123/abcdef.
+            const numeric = (segment) => /^\d+$/.test(segment || '');
+            let index = path.findIndex((segment, i) => numeric(segment) && /^videos?$/.test(path[i - 1] || ''));
+            if (index === -1) {
+                index = path.findIndex(numeric);
+            }
+            if (index !== -1) {
+                id = path[index];
+                if (!hash && path[index + 1] && /^[a-f0-9]+$/i.test(path[index + 1])) {
+                    hash = path[index + 1];
+                }
+            } else if (parsed.hostname === 'player.vimeo.com' && path[0] === 'video') {
                 id = path[1] || '';
             } else {
                 id = path[0] || '';
@@ -107,6 +121,17 @@ class Vimeo {
         iframe.referrerPolicy = 'strict-origin';
         iframe.setAttribute('frameborder', '0');
         document.getElementById(node).replaceWith(iframe);
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const poster = await fetchThumbnail('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent(url));
+        return poster.replace(/_\d+x\d+/, '_720x405');
     }
 
     async getInfo(url, node) {
@@ -200,7 +225,11 @@ class Vimeo {
         } catch {
             // Vimeo may block oEmbed by network policy. Continue with the player API.
         }
-        document.getElementById('video-wrapper').style.display = 'block';
+        // The activity page has a #video-wrapper; embeds elsewhere (e.g. filter_iv) do not.
+        const videoWrapper = document.getElementById('video-wrapper');
+        if (videoWrapper) {
+            videoWrapper.style.display = 'block';
+        }
         if (!this.videoId) {
             this.videoId = this.getVideoData(url).id;
         }
@@ -276,7 +305,9 @@ class Vimeo {
                     // Unmute the video
                     player.setVolume(1);
                 } else {
-                    document.getElementById('video-wrapper').style.display = 'block';
+                    if (videoWrapper) {
+                        videoWrapper.style.display = 'block';
+                    }
                     const startScreen = document.getElementById('start-screen');
                     if (startScreen) {
                         startScreen.classList.add('d-none');

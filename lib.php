@@ -1770,7 +1770,8 @@ function interactivevideo_dndupload_handle($uploadinfo, ?string $videodata = nul
 
         // Check if it is a panopto url.
         // Ex. https://upenn.hosted.panopto.com/Panopto/Pages/Viewer.aspx?id=f4f968b2-eb20-4972-9ec1-XXXXXXXX.
-        $panoptoregex = '/(?:https?:\/\/)?(?:www\.)?(?:[^\/]*panopto\.[^\/]+)\/Panopto\/.+\?id=([^\/]+)/i';
+        // The id may follow other parameters, e.g. ?start=5&id=..., and ends at the next & or #.
+        $panoptoregex = '/(?:https?:\/\/)?(?:www\.)?(?:[^\/]*panopto\.[^\/]+)\/Panopto\/[^?]+\?(?:[^#]*&)?id=([^&#]+)/i';
         if (preg_match($panoptoregex, $video->videourl, $matches) && in_array('panopto', $videotypes)) {
             $response = remote_fetcher::fetch_provider($video->videourl);
             $title = '';
@@ -3089,7 +3090,7 @@ function interactivevideo_get_type_from_url($url) {
         'rumble' => '/(?:https?:\/\/)?(?:www\.)?(?:rumble\.com)\/([a-zA-Z0-9]+)/i',
         'kinescope' => '/(?:https?:\/\/)?(?:www\.)?(?:kinescope\.io)\/([a-zA-Z0-9]+)/i',
         'peertube' => '/(?:https?:\/\/)?(?:www\.)?(?:[^\/]+)\/w\/([^\/]+)/',
-        'panopto' => '/(?:https?:\/\/)?(?:www\.)?(?:[^\/]*panopto\.[^\/]+)\/Panopto\/.+\?id=([^\/]+)/i',
+        'panopto' => '/(?:https?:\/\/)?(?:www\.)?(?:[^\/]*panopto\.[^\/]+)\/Panopto\/[^?]+\?(?:[^#]*&)?id=([^&#]+)/i',
         'rutube' => '/(?:https?:\/\/)?(?:www\.)?(?:rutube\.ru)\/video\/([a-zA-Z0-9]+)/i',
         'spotify' => '/(?:https?:\/\/)?(?:open\.spotify\.com)\/(episode|track)\/([^\/\?]+)(?:\?.*)?/i',
         'soundcloud' => '/(?:https?:\/\/)?(?:www\.)?(?:soundcloud\.com)\/([^\/\?]+)/i',
@@ -3097,7 +3098,8 @@ function interactivevideo_get_type_from_url($url) {
         'dyntube' => '/(?:https?:\/\/)?(?:videos\.dyntube\.com|dyntube\.com)\/(?:videos|iframes)\/([^\/]+)/i',
         'vidyard' => '/(?:https?:\/\/)?(?:share\.vidyard\.com)\/watch\/([a-zA-Z0-9]+)/i',
         'viostream' => '/(?:https?:\/\/)?(?:share\.viostream\.com)\/([a-zA-Z0-9]+)/i',
-        'bunnystream' => '/(?:https?:\/\/)?(?:www\.)?(?:bunnystream\.com)\/embed\/([a-zA-Z0-9]+)/i',
+        'bunnystream' => '/(?:https?:\/\/)?(?:(?:iframe|player)\.mediadelivery\.net\/(?:embed|watch|play)\/\d+|' .
+            '(?:www\.)?bunnystream\.com\/embed)\/([a-zA-Z0-9-]+)/i',
         'spotlightr' => '/(?:https?:\/\/)?(?:[a-z0-9-]+\.)?cdn\.spotlightr\.com\/watch\/([A-Za-z0-9=]+)/i',
         // Mux watch URL only; a raw stream.mux.com/*.m3u8 falls through to html5video below.
         'mux' => '/(?:https?:\/\/)?player\.mux\.com\/([A-Za-z0-9]+)(?:[\/?#]|$)/i',

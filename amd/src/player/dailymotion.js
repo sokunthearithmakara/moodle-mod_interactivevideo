@@ -38,6 +38,26 @@ class DailyMotion {
         };
         this.useAnimationFrame = false;
     }
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /(?:dai\.ly|dailymotion\.com)\/(?:embed\/video\/|video\/|)([^/?#]+)/.exec(url);
+        if (!match) {
+            return '';
+        }
+        try {
+            const response = await fetch(`https://api.dailymotion.com/video/${match[1]}?fields=thumbnail_720_url`);
+            const data = await response.json();
+            return data.thumbnail_720_url || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
     async getInfo(url, node) {
         this.node = node;
 

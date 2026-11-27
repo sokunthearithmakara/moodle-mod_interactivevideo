@@ -55,6 +55,19 @@ class Yt {
         this.live = false; // Added flag for live video support
     }
     /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /(?:youtube\.com|youtu\.be|youtube-nocookie\.com)(?:\/embed\/|\/watch\?v=|\/live\/|\/shorts\/|\/)([^/?&#]+)/
+            .exec(url);
+        // The filter falls back to hqdefault when a video has no maxresdefault.
+        return match ? `https://img.youtube.com/vi/${match[1]}/maxresdefault.jpg` : '';
+    }
+
+    /**
      * Get information about the video
      * @param {string} url
      * @param {string} node

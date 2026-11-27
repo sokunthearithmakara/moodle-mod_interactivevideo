@@ -345,9 +345,10 @@ class quicksettings_form extends \core_form\dynamic_form {
         $cm = $modinfo->get_cm($data->cmid);
 
         $section = $modinfo->get_section_info($cm->sectionnum);
-        // Implement support for mtube format.
-        if ($format->get_format() == 'mtube' && !$PAGE->user_is_editing()) {
-            \format_mtube\external\get_section_html::process_interactivevideo(
+        // Implement support for mtube and mtubeli formats.
+        if (in_array($format->get_format(), ['mtube', 'mtubeli'], true) && !$PAGE->user_is_editing()) {
+            $sectionhtml = '\\format_' . $format->get_format() . '\\external\\get_section_html';
+            $sectionhtml::process_interactivevideo(
                 $courseid,
                 $cm,
                 $format->get_format_options(),

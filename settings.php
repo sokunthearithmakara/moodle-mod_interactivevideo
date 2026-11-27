@@ -279,6 +279,14 @@ $asettings->add(new admin_setting_configselect(
     ],
 ));
 
+$asettings->add(new \mod_interactivevideo\admin_setting_watermark(
+    'mod_interactivevideo/watermark',
+    get_string('watermark', 'mod_interactivevideo'),
+    get_string('watermark_desc', 'mod_interactivevideo'),
+    '',
+    PARAM_RAW_TRIMMED
+));
+
 $ADMIN->add('modivfolder', $asettings);
 
 // Behaviorsettings settings page.

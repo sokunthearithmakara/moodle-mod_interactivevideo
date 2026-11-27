@@ -418,6 +418,27 @@ class interactivevideo_util {
     }
 
     /**
+     * Require access to the player lookups (get_from_url, get_vdocipher) in a context.
+     *
+     * Players also run outside the activity, e.g. embedded in a page or forum post by
+     * filter_iv, where the page context is not an Interactive Video module. There anyone
+     * who can access the surrounding course may use them.
+     *
+     * @param context $context The context the request was made from.
+     * @throws required_capability_exception If neither check passes.
+     */
+    public static function require_player_access(context $context) {
+        if (has_capability('mod/interactivevideo:view', $context)) {
+            return;
+        }
+        $coursecontext = $context->get_course_context(false);
+        if ($coursecontext && can_access_course(get_course($coursecontext->instanceid))) {
+            return;
+        }
+        throw new required_capability_exception($context, 'mod/interactivevideo:view', 'nopermissions', '');
+    }
+
+    /**
      * Confirm an instance id belongs to the context the request was authorised against.
      *
      * Without this the instance id, course id and context id are independent request

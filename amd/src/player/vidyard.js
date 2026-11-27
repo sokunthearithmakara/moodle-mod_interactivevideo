@@ -40,6 +40,17 @@ class Vidyard {
         };
     }
 
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /share\.vidyard\.com\/watch\/([a-zA-Z0-9]+)/i.exec(url);
+        return match ? `https://play.vidyard.com/${match[1]}.jpg` : '';
+    }
+
     async getInfo(url, node) {
         this.node = node;
 
@@ -164,11 +175,19 @@ class Vidyard {
 
                 player[node].disableCaption();
                 let tracks = [];
+                // The player picks a track only when given both its name and its language.
+                self.captionTracks = {};
                 if (targetvideo.captions.length > 0) {
                     targetvideo.captions.forEach((track) => {
+                        // Two tracks can share a language; the second one gets a suffix.
+                        let code = track.language;
+                        for (let i = 2; self.captionTracks[code]; i++) {
+                            code = `${track.language}-${i}`;
+                        }
+                        self.captionTracks[code] = track;
                         tracks.push({
                             label: track.name,
-                            code: track.language
+                            code: code,
                         });
                     });
                     self.sendEvent('iv:playerLoaded', {'tracks': tracks, 'reloaded': reloaded}, self.node);
@@ -430,7 +449,7 @@ class Vidyard {
 
     /**
      * Set subtitle
-     * @param {string} track language code
+     * @param {string} track The track code from iv:playerLoaded, or '' to hide captions.
      */
     setCaption(track) {
         if (!player[this.node]) {
@@ -440,7 +459,12 @@ class Vidyard {
             player[this.node].disableCaption();
             return;
         }
-        player[this.node].enableCaption(track);
+        const caption = this.captionTracks?.[track];
+        if (caption) {
+            player[this.node].enableCaption(caption.name, caption.language);
+        } else {
+            player[this.node].enableCaption();
+        }
     }
 
     /**

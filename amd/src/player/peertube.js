@@ -28,6 +28,26 @@ import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 
 let player = {};
 
+/**
+ * Read a video's aspect ratio from the PeerTube API answer.
+ *
+ * Newer servers send aspectRatio; otherwise every file lists its width and height. HLS-only
+ * videos keep their files under streamingPlaylists.
+ *
+ * @param {Object} videoInfo The answer of /api/v1/videos/{id}.
+ * @return {Number} Width divided by height, or 16/9 when the answer has none.
+ */
+const readRatio = (videoInfo) => {
+    if (videoInfo.aspectRatio > 0) {
+        return videoInfo.aspectRatio;
+    }
+    const files = (videoInfo.files || []).concat(
+        ...(videoInfo.streamingPlaylists || []).map((playlist) => playlist.files || [])
+    );
+    const file = files.find((f) => f.width > 0 && f.height > 0);
+    return file ? file.width / file.height : 16 / 9;
+};
+
 class PeerTube {
     /**
      * Creates an instance of the PeerTube player.
@@ -57,6 +77,33 @@ class PeerTube {
         };
     }
 
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /https:\/\/([^/]+)\/w\/([^/?#]+)/.exec(url);
+        if (!match) {
+            return '';
+        }
+        const headers = new Headers();
+        const password = url.split('?password=')[1];
+        if (password) {
+            headers.append('x-peertube-video-password', password);
+        }
+        try {
+            const response = await fetch(`https://${match[1]}/api/v1/videos/${match[2]}`, {headers});
+            const info = await response.json();
+            // The preview is the larger image; the thumbnail is the fallback.
+            const path = info.previewPath || info.thumbnailPath;
+            return path ? `https://${match[1]}${path}` : '';
+        } catch (e) {
+            return '';
+        }
+    }
+
     async getInfo(url, node) {
         this.node = node;
 
@@ -84,6 +131,7 @@ class PeerTube {
         self.title = videoInfo.name;
         self.videoId = videoInfo.uuid;
         self.posterImage = 'https://' + domain + videoInfo.thumbnailPath;
+        self.aspectratio = readRatio(videoInfo);
 
         let iframeURL = `https://${domain}${videoInfo.embedPath}?api=1&autoplay=0`;
         iframeURL += `&warningTitle=0&controls=1&peertubeLink=0&p2p=0&muted=0&controlBar=1&title=0`;
@@ -173,15 +221,8 @@ class PeerTube {
         }
         let self = this;
         let ready = false;
-        let videoFile = videoInfo.files.pop();
-        this.aspectratio = 16 / 9;
-        if (videoFile) {
-            // Get width and height of the video
-            let $vdo = $('<video>').attr('src', videoFile.fileDownloadUrl).attr('preload', 'metadata');
-            $vdo.on('loadedmetadata', function() {
-                self.aspectratio = this.videoWidth / this.videoHeight;
-            });
-        }
+        // Known before the player is ready, when the activity sizes the box from it.
+        this.aspectratio = readRatio(videoInfo);
         const totaltime = Number(videoInfo.duration.toFixed(2)) - self.frequency;
         end = !end ? totaltime : Math.min(end, totaltime);
         end = Number(end.toFixed(2));

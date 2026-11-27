@@ -24,6 +24,7 @@ import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 import fetchOembed from 'mod_interactivevideo/player/oembed';
+import {fetchPage, fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 
@@ -41,6 +42,29 @@ class SproutVideo {
         };
         this.frequency = 0.1;
     }
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const match = /(?:sproutvideo\.com\/(?:videos|embed)|vids\.io\/videos)\/([^?#]+)/.exec(url);
+        if (!match) {
+            return '';
+        }
+        // An embed URL keeps its security token; a watch URL needs only the id.
+        const videoId = url.includes('embed') ? match[1] : match[1].split('/')[0];
+        const poster = await fetchThumbnail(`https://sproutvideo.com/oembed.json?url=https://sproutvideo.com/videos/${videoId}`);
+        if (poster || !url.includes('embed')) {
+            return poster;
+        }
+        // A private video has no oEmbed; its embed page still names the poster.
+        const html = await fetchPage(`https://videos.sproutvideo.com/embed/${videoId}`);
+        const found = /"thumbnailUrl"\s*:\s*"(https:[^"]+)"/.exec(html);
+        return found ? found[1].replace(/\\\//g, '/') : '';
+    }
+
     async getInfo(url, node) {
         this.node = node;
 

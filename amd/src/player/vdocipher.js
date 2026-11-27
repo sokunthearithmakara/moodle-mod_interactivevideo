@@ -124,6 +124,28 @@ class VdoCipher {
         return true;
     }
     /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const videoId = this.parseVideoId(url);
+        if (!videoId) {
+            return '';
+        }
+        try {
+            const info = await this.fetchVdoCipher(videoId, 'info');
+            if (info.error) {
+                return '';
+            }
+            return (info.posters && info.posters[0] ? info.posters[0].posterUrl : info.poster) || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
+    /**
      * Get information about the video
      * @param {string} url
      * @param {string} node

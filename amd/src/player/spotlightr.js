@@ -487,6 +487,21 @@ class Spotlightr {
     }
 
     /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        const parsed = parseUrl(url);
+        if (!parsed) {
+            return '';
+        }
+        const data = await this.fetchMeta(watchUrl(parsed.cdnHost, parsed.videoId));
+        return (data && !data.error && data.thumbnail_url) || '';
+    }
+
+    /**
      * Get information about the video (form preview).
      *
      * @param {string} url

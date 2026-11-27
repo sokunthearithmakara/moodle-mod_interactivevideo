@@ -24,6 +24,7 @@
 import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 class Spotify {
     constructor() {
@@ -38,6 +39,16 @@ class Spotify {
         this.useAnimationFrame = false;
         // Remove the mute button since Spotify does not support mute.
         $('#controller #mute').remove();
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        return fetchThumbnail('https://open.spotify.com/oembed?url=' + encodeURIComponent(url));
     }
 
     async getInfo(url, node) {
@@ -79,7 +90,7 @@ class Spotify {
             const callback = (EmbedController) => {
                 window.EmbedController = EmbedController;
                 EmbedController.on('ready', () => {
-                    $('#video-wrapper iframe').attr('id', node);
+                    $parent.find('iframe').attr('id', node);
                     EmbedController.seek(self.start);
                     EmbedController.play();
                 });
@@ -104,6 +115,7 @@ class Spotify {
 
             // Load the IFrame Player API code asynchronously.
             const element = document.getElementById(node);
+            const $parent = $(element).parent();
             const options = {
                 uri: 'spotify:' + type + ':' + videoId,
             };
@@ -198,7 +210,7 @@ class Spotify {
         const callback = (EmbedController) => {
             window.EmbedController = EmbedController;
             EmbedController.on('ready', () => {
-                $('#video-wrapper iframe').attr('id', node);
+                $parent.find('iframe').attr('id', node);
                 EmbedController.seek(self.start);
                 EmbedController.play();
             });
@@ -273,6 +285,7 @@ class Spotify {
 
         // Load the IFrame Player API code asynchronously.
         const element = document.getElementById(node);
+        const $parent = $(element).parent();
         const options = {
             uri: 'spotify:' + type + ':' + videoId,
             startAt: self.start,

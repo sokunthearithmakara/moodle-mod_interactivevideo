@@ -24,6 +24,7 @@
 import {dispatchEvent} from 'core/event_dispatcher';
 import $ from 'jquery';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 var player = {};
 class SoundCloud {
@@ -38,6 +39,16 @@ class SoundCloud {
         };
         this.useAnimationFrame = false;
     }
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        return fetchThumbnail('https://soundcloud.com/oembed?format=json&url=' + encodeURIComponent(url));
+    }
+
     async getInfo(url, node) {
         this.node = node;
 
@@ -169,8 +180,10 @@ class SoundCloud {
         self.aspectratio = 16 / 9;
         let ready = false;
 
+        // Find the new iframe through the node's own parent, so several players can share a page.
+        const $parent = $(`#${node}`).parent();
         $(`#${node}`).replaceWith(json.html);
-        $(`#video-wrapper`).find('iframe').attr({
+        $parent.find('iframe').attr({
             id: node,
             width: '100%',
             height: '100%',

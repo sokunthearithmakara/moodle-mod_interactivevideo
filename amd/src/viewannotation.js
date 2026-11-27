@@ -910,6 +910,12 @@ define([
                 }
 
                 $wrapper.attr('data-ratio', ratio);
+                // Lets the watermark fit itself to the video when it is letterboxed; CSS falls back to 16:9.
+                if (Number.isFinite(Number(ratio)) && Number(ratio) > 0) {
+                    $wrapper[0].style.setProperty('--iv-ratio', Number(ratio));
+                } else {
+                    $wrapper[0].style.removeProperty('--iv-ratio');
+                }
                 $wrapper.attr('data-gap', gap);
 
                 $startscreen.find('#start').focus();

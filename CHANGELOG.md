@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5] - 2026-11-27
+### Added
+- New appearance setting: Video watermark. Shows text over the video in a corner, in the format `text|color|opacity|size%|position`. The text scales with the video width, stays on the picture when the video is letterboxed (including fullscreen), lets clicks through, and can include the viewer's details with {fullname}, {firstname}, {lastname}, {username}, {email} and {idnumber}.
+- New `getPoster(url)` method on every provider player (all except HTML5 video). It returns the video's poster URL without building a player, so embeds outside the activity (filter_iv) can show a poster before the video loads. Most providers answer through oEmbed or their API; Kinescope and Viostream read the image from the video page, and private SproutVideo videos read it from their embed page.
+- New `mod_interactivevideo/player/poster` module with the shared lookups: `fetchThumbnail()` (oEmbed thumbnail), `fetchPage()` (a provider page fetched through Moodle) and `fetchPageImage()` (the page's preview image).
+- Bunny Stream and Rutube: playback speed control. A speed picked in the provider's own menu is kept in sync.
+- Rutube, Vidyard and Wistia: the captions menu lists the video's caption tracks, and picking one (or none) switches the player's captions.
+- Course format support: mTube LI (`format_mtubeli`), alongside mTube.
+
+### Changed
+- Interaction forms show the Learning outcomes section only when the activity has outcomes attached.
+- Provider metadata fetched through Moodle (`get_from_url`) is cached for an hour in the new `iv_provider_responses` cache, so videos embedded outside the activity are not refetched for every viewer. Failed fetches are not cached.
+- Players embedded outside an Interactive Video activity (for example in a page or forum post) can fetch provider metadata and VdoCipher playback details for anyone who can access the course.
+- `videos.sproutvideo.com` is on the list of provider hosts Moodle may fetch from.
+- PeerTube reads the aspect ratio from the video's API answer (also for HLS-only videos) instead of downloading the video's metadata.
+- The search box in the interaction type picker is focused and selected once the dialog has opened.
+- Activity cards on the course page lift slightly on hover instead of zooming.
+
+### Fixed
+- Inline Interactive Videos appear in the course overview table again, also when the course format shows a course index.
+- Bunny Stream: `iframe.mediadelivery.net` and `player.mediadelivery.net` watch, embed and play links are recognised in the activity form and by the plugin's link-type detection. The video no longer autoplays before the player reports ready.
+- Panopto: links where `id` is not the first parameter, e.g. `?start=5&id=...`, are recognised.
+- Vimeo: channel, group, showcase and unlisted links resolve to the right video, and the player works on pages without the activity's video wrapper (e.g. filter_iv embeds).
+- Vidyard and Rutube: caption tracks that share a language can be told apart. Rutube keeps the chosen track when the player applies its own remembered one.
+- PeerTube: the video's real aspect ratio is known before the player is ready, so the activity sizes the video correctly.
+- SoundCloud and Spotify: several players can share a page; each finds its own iframe.
+- DynTube: the video no longer starts playing on load just to read its duration.
+- The side panel stays above Moodle's sticky footer.
+
 ## [2.4] - 2026-11-10
 ### Added
 - New appearance setting: Show start screen only, open video on play. Outside distraction-free mode, the activity page shows the start screen in a 16:9 frame without loading the video. Play opens the video in a full-viewport popup, and the view is recorded when the popup opens.
@@ -10,7 +39,6 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Sound effects are short tones generated in the browser by the new `mod_interactivevideo/sound` module, replacing the alarm, points-awarded and pop audio files. Marking an interaction as not done plays its own sound. The content bank uses the same module.
 - Icons and toolbar buttons no longer spin on hover.
-- Interaction forms show the Learning outcomes section only when the activity has outcomes attached.
 
 ### Fixed
 - Closing the "Launch in popup" player no longer throws an error when it was opened from the activity name link.

@@ -25,6 +25,7 @@ import $ from 'jquery';
 import {dispatchEvent} from 'core/event_dispatcher';
 import allowAutoplay from 'mod_interactivevideo/player/checkautoplay';
 import fetchOembed from 'mod_interactivevideo/player/oembed';
+import {fetchThumbnail} from 'mod_interactivevideo/player/poster';
 
 let player = {};
 
@@ -41,6 +42,16 @@ class Wistia {
             quality: true,
             password: true,
         };
+    }
+
+    /**
+     * Find the poster of a video without building a player.
+     *
+     * @param {string} url
+     * @return {Promise<string>} The poster URL, or '' when there is none.
+     */
+    async getPoster(url) {
+        return fetchThumbnail('https://fast.wistia.com/oembed.json?url=' + encodeURIComponent(url));
     }
 
     async getInfo(url, node) {
@@ -218,6 +229,15 @@ class Wistia {
                     video.on("volumechange", (e) => {
                         self.sendEvent('iv:playerVolumeChange', {volume: e}, self.node);
                     });
+
+                    // The caption methods are not in Wistia's documentation, but are on the player handle.
+                    if (typeof video.captionsLanguages === 'function') {
+                        const tracks = video.captionsLanguages().map((language) => ({
+                            code: language.wistiaLanguageCode,
+                            label: language.nativeName || language.name || language.wistiaLanguageCode,
+                        }));
+                        self.sendEvent('iv:playerLoaded', {tracks, reloaded: false}, self.node);
+                    }
                 };
 
                 video.mute();
@@ -502,13 +522,24 @@ class Wistia {
 
     /**
      * Sets the caption track for the video player.
-     * @param {string} track - The caption track to set.
+     *
+     * captionsLanguageCode() and captionsEnabled() are not in Wistia's documentation.
+     *
+     * @param {string} track The track's Wistia language code (e.g. 'eng'), or '' to hide captions.
+     * @return {string} The track shown.
      */
     setCaption(track) {
-        if (!player[this.node]) {
-            return null;
+        const video = player[this.node];
+        if (!video || typeof video.captionsEnabled !== 'function') {
+            return '';
         }
-        return track;
+        if (track) {
+            video.captionsLanguageCode(track);
+            video.captionsEnabled(true);
+        } else {
+            video.captionsEnabled(false);
+        }
+        return track || '';
     }
 
     /**
