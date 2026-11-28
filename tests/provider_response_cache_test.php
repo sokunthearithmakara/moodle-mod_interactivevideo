@@ -25,8 +25,8 @@ use mod_interactivevideo\local\remote_fetcher;
  * @category   test
  * @copyright  2026 Sokunthearith Makara <sokunthearithmakara@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_interactivevideo\local\remote_fetcher::fetch_cached
  */
-#[\PHPUnit\Framework\Attributes\CoversMethod(remote_fetcher::class, 'fetch_cached')]
 final class provider_response_cache_test extends \advanced_testcase {
     /**
      * A cached response is returned without a request.

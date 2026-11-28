@@ -28,8 +28,8 @@ require_once($CFG->dirroot . '/mod/interactivevideo/locallib.php');
  * @category   test
  * @copyright  2026 Sokunthearith Makara <sokunthearithmakara@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \interactivevideo_util::require_player_access
  */
-#[\PHPUnit\Framework\Attributes\CoversMethod(\interactivevideo_util::class, 'require_player_access')]
 final class player_access_test extends \advanced_testcase {
     /**
      * An enrolled student may use the lookups in a non-IV module of their course, e.g. a page.

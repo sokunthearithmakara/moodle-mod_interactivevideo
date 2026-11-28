@@ -133,7 +133,8 @@ if (
     $format->get_course_display() == COURSE_DISPLAY_MULTIPAGE &&
     !$format->show_editor()
 ) {
-    if ($CFG->branch >= 404) { // Section.php started to exist in Moodle 4.4.
+    // Section.php started to exist in Moodle 4.4.
+    if ($CFG->branch >= 404) {
         $returnurl = new moodle_url('/course/section.php', [
             'id' => $cm->section,
         ]);

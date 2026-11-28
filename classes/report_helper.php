@@ -16,8 +16,6 @@
 
 namespace mod_interactivevideo;
 
-
-
 /**
  * Report helper for interactivevideo and flexbook modules
  *

@@ -793,7 +793,8 @@ class interactivevideo_util {
         $DB->update_record('interactivevideo_completion', $record);
 
         // Add/delete details to interactivevideo_log table.
-        if ($completion->hasDetails) { // We don't want to query the database if there is no details.
+        // We don't want to query the database if there is no details.
+        if ($completion->hasDetails) {
             if (!$markdone) {
                 $DB->delete_records_select('interactivevideo_log', "annotationid = :annotationid AND userid = :userid", [
                     'annotationid' => $completion->id,
@@ -1206,7 +1207,8 @@ class interactivevideo_util {
                     $properties['hideonchooser'] = true;
                 }
 
-                if ($fromview) { // Remove unneeded properties.
+                // Remove unneeded properties.
+                if ($fromview) {
                     unset($properties['form']);
                     unset($properties['description']);
                     unset($properties['stringcomponent']);
@@ -1260,7 +1262,8 @@ class interactivevideo_util {
         // one is; the editor shows these rows read only.
         $type = $DB->get_field('interactivevideo_items', 'type', ['id' => $id], MUST_EXIST);
         self::require_usable_type($type);
-        if ($field == 'content') { // Inline annnotation contenttype.
+        // Inline annnotation contenttype.
+        if ($field == 'content') {
             require_once($CFG->libdir . '/filelib.php');
             // Delete the old files before saving the new files.
             $fs = get_file_storage();
