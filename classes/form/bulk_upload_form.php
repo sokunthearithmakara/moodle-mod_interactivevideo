@@ -48,6 +48,30 @@ class bulk_upload_form extends \core_form\dynamic_form {
     }
 
     /**
+     * Submitted data, tied to the activity the capability was checked against.
+     *
+     * The ids are hidden fields; here id is the course module id. They are replaced so that
+     * the imported interactions can only land in this activity.
+     *
+     * @return \stdClass|null
+     */
+    public function get_data() {
+        global $CFG;
+        $data = parent::get_data();
+        if (!$data) {
+            return $data;
+        }
+        require_once($CFG->dirroot . '/mod/interactivevideo/locallib.php');
+        $context = $this->get_context_for_dynamic_submission();
+        $cm = \interactivevideo_util::get_context_cm($context);
+        $data->contextid = $context->id;
+        $data->id = $cm->id;
+        $data->courseid = $cm->course;
+        $data->annotationid = $cm->instance;
+        return $data;
+    }
+
+    /**
      * Sets data for dynamic submission
      */
     public function set_data_for_dynamic_submission(): void {

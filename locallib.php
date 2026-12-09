@@ -46,7 +46,10 @@ class interactivevideo_util {
      */
     public static function get_items($interactivevideo, $contextid, $hascompletion = false) {
         global $DB, $PAGE;
-        $PAGE->set_context(context::instance_by_id($contextid));
+        $context = context::instance_by_id($contextid);
+        // The instance must be the activity of the context the caller was authorised against.
+        self::validate_module_instance($context, $interactivevideo);
+        $PAGE->set_context($context);
         $cache = cache::make('mod_interactivevideo', 'iv_items_by_cmid');
         $items = $cache->get($interactivevideo);
         if (!$items) {
@@ -98,9 +101,10 @@ class interactivevideo_util {
      * @return stdClass
      */
     public static function get_item($id, $contextid) {
-        global $DB, $PAGE;
-        $PAGE->set_context(context::instance_by_id($contextid));
-        $record = $DB->get_record('interactivevideo_items', ['id' => $id]);
+        global $PAGE;
+        $context = context::instance_by_id($contextid);
+        $record = self::require_item_in_context($id, $context);
+        $PAGE->set_context($context);
         $record->formattedtitle = format_string($record->title);
         return $record;
     }
@@ -115,7 +119,7 @@ class interactivevideo_util {
      */
     public static function copy_item($id, $contextid, $timestamp) {
         global $DB, $CFG;
-        $record = $DB->get_record('interactivevideo_items', ['id' => $id], '*', MUST_EXIST);
+        $record = self::require_item_in_context($id, context::instance_by_id($contextid));
         // Copying creates a new interaction, so it is subject to the same activation rule as
         // authoring one from scratch.
         self::require_usable_type($record->type);
@@ -461,6 +465,58 @@ class interactivevideo_util {
         }
 
         return $cm;
+    }
+
+    /**
+     * Get the interactivevideo course module of a module context.
+     *
+     * @param context $context The context the capability check was made against.
+     * @return stdClass The course module.
+     * @throws moodle_exception If the context is not an interactivevideo module context.
+     */
+    public static function get_context_cm($context) {
+        if ($context->contextlevel != CONTEXT_MODULE) {
+            throw new \moodle_exception('invalidcontext', 'error');
+        }
+        return get_coursemodule_from_id('interactivevideo', $context->instanceid, 0, false, MUST_EXIST);
+    }
+
+    /**
+     * Load an interaction, confirming it belongs to the activity the caller was authorised against.
+     *
+     * Item ids come from the client, so without this a caller with rights in one activity could
+     * read, copy, edit or delete an interaction anywhere on the site.
+     *
+     * @param int $itemid The interactivevideo_items id supplied by the client.
+     * @param context $context The context the capability check was made against.
+     * @return stdClass The item record.
+     * @throws moodle_exception If the item is missing or belongs to another activity.
+     */
+    public static function require_item_in_context($itemid, $context) {
+        global $DB;
+        $cm = self::get_context_cm($context);
+        $item = $DB->get_record('interactivevideo_items', ['id' => $itemid], '*', IGNORE_MISSING);
+        $inactivity = $item && (empty($item->contextid)
+            ? (int) $item->annotationid === (int) $cm->instance
+            : (int) $item->contextid === (int) $context->id);
+        if (!$inactivity) {
+            throw new \moodle_exception('invalidrecord', 'error', '', 'interactivevideo_items');
+        }
+        return $item;
+    }
+
+    /**
+     * Get the context of the activity an interaction belongs to.
+     *
+     * @param stdClass $item The item record.
+     * @return context_module
+     */
+    public static function get_item_context($item) {
+        if (!empty($item->contextid)) {
+            return context::instance_by_id($item->contextid, MUST_EXIST);
+        }
+        $cm = get_coursemodule_from_instance('interactivevideo', $item->annotationid, 0, false, MUST_EXIST);
+        return context_module::instance($cm->id);
     }
 
     /**
@@ -1257,11 +1313,15 @@ class interactivevideo_util {
     public static function quick_edit_field($id, $field, $value, $contextid, $draftitemid = 0) {
         global $DB, $PAGE, $CFG;
         $context = \context::instance_by_id($contextid);
+        $item = self::require_item_in_context($id, $context);
+        // These columns tie the interaction to its activity and content type.
+        if (in_array($field, ['id', 'contextid', 'cmid', 'courseid', 'annotationid', 'type'], true)) {
+            throw new \invalid_parameter_exception('This field cannot be edited');
+        }
         $PAGE->set_context($context);
         // Editing an interaction of a deactivated content type is blocked the same way creating
         // one is; the editor shows these rows read only.
-        $type = $DB->get_field('interactivevideo_items', 'type', ['id' => $id], MUST_EXIST);
-        self::require_usable_type($type);
+        self::require_usable_type($item->type);
         // Inline annnotation contenttype.
         if ($field == 'content') {
             require_once($CFG->libdir . '/filelib.php');
@@ -1643,47 +1703,81 @@ class interactivevideo_util {
     }
 
     /**
-     * Import annotations
-     * @param int $fromcourse
-     * @param int $tocourse
-     * @param int $module
-     * @param int $fromcm
-     * @param int $tocm
-     * @param array $annotations
-     * @param int $contextid
+     * Import interactions from other activities into the activity of $contextid.
+     *
+     * Each submitted interaction is only a reference: the source row is loaded from the database
+     * and the caller must be able to edit its activity. The destination comes from $contextid,
+     * which the caller was authorised against. From the submitted data only the title and
+     * timestamp are used, which is how pasting into the same activity marks the copies.
+     *
+     * The course and course module arguments are kept for compatibility and are not trusted.
+     *
+     * @param int $fromcourse Unused; taken from each source interaction.
+     * @param int $tocourse Unused; taken from the destination context.
+     * @param int $module Unused; taken from the destination context.
+     * @param int $fromcm Unused; taken from each source interaction.
+     * @param int $tocm Unused; taken from the destination context.
+     * @param array $annotations The interactions to import, each with at least its id.
+     * @param int $contextid The destination activity context.
+     * @return array The new interactions.
      */
     public static function import_annotations($fromcourse, $tocourse, $module, $fromcm, $tocm, $annotations, $contextid) {
         global $DB, $PAGE;
-        // Get the old context from cmid field.
-        $annotation = (object) $annotations[0];
-        $oldcontextid = $annotation->contextid;
-        $PAGE->set_context(context::instance_by_id($contextid));
+        $context = context::instance_by_id($contextid, MUST_EXIST);
+        $cm = self::get_context_cm($context);
+        $PAGE->set_context($context);
+        $types = array_column(self::get_usable_activitytypes(), null, 'name');
+        $checkedcontexts = [];
         $copied = [];
         $idmap = [];
-        foreach ($annotations as $annotation) {
-            $annotation = (object) $annotation;
-            $annotation->courseid = $tocourse;
-            $annotation->annotationid = $tocm;
-            $annotation->cmid = $module;
-            $annotation->oldid = $annotation->id;
+        foreach (is_array($annotations) ? $annotations : [] as $submitted) {
+            $submitted = (array) $submitted;
+            $source = $DB->get_record('interactivevideo_items', ['id' => (int) ($submitted['id'] ?? 0)], '*', MUST_EXIST);
+            $sourcecontext = self::get_item_context($source);
+            if (!isset($checkedcontexts[$sourcecontext->id])) {
+                require_capability('mod/interactivevideo:edit', $sourcecontext);
+                $checkedcontexts[$sourcecontext->id] = self::get_context_cm($sourcecontext);
+            }
+            $sourcecm = $checkedcontexts[$sourcecontext->id];
+            if (!isset($types[$source->type])) {
+                // Same rule as authoring: a deactivated content type cannot be imported.
+                continue;
+            }
+
+            $annotation = clone $source;
+            if (isset($submitted['title'])) {
+                $annotation->title = clean_param($submitted['title'], PARAM_TEXT);
+            }
+            if (isset($submitted['timestamp'])) {
+                $annotation->timestamp = clean_param($submitted['timestamp'], PARAM_FLOAT);
+            }
+            $annotation->courseid = $cm->course;
+            $annotation->annotationid = $cm->instance;
+            $annotation->cmid = $cm->id;
+            $annotation->contextid = $context->id;
+            $annotation->oldid = $source->id;
             $annotation->id = null;
             $annotation->timecreated = time();
             $annotation->timemodified = time();
-            $annotation->contextid = $contextid;
             $annotation->advanced = \mod_interactivevideo\local\outcome_mapping::restrict_to_course(
                 $annotation->advanced ?? null,
-                (int) $tocourse
+                (int) $cm->course
             );
             $annotation->id = $DB->insert_record('interactivevideo_items', $annotation);
             $idmap[(int) $annotation->oldid] = (int) $annotation->id;
-            $prop = json_decode($annotation->prop);
-            $class = $prop->class ?? '';
-            // Same constraint as the fragment callback: the class name comes from the
-            // imported payload, so only a class a content type declares may be built.
-            $allowed = array_column(self::get_usable_activitytypes(), 'class');
-            if (in_array($class, $allowed, true) && class_exists($class)) {
+
+            $annotation->prop = json_encode($types[$source->type]);
+            $class = $types[$source->type]['class'] ?? '';
+            if ($class && class_exists($class)) {
                 $contenttype = new $class($annotation);
-                $annotation = $contenttype->copy($fromcourse, $tocourse, $fromcm, $tocm, $annotation, $oldcontextid);
+                $annotation = $contenttype->copy(
+                    $sourcecm->course,
+                    $cm->course,
+                    $sourcecm->instance,
+                    $cm->instance,
+                    $annotation,
+                    $sourcecontext->id
+                );
             }
             $annotation->formattedtitle = format_string($annotation->title);
             $copied[] = $annotation;
@@ -1697,6 +1791,9 @@ class interactivevideo_util {
             }
         }
 
+        if ($copied) {
+            cache::make('mod_interactivevideo', 'iv_items_by_cmid')->delete($cm->instance);
+        }
         return $copied;
     }
 
@@ -2239,6 +2336,8 @@ class interactivevideo_util {
         if (!$record) {
             return json_encode(['error' => 'Completion record not found']);
         }
+        // The record must belong to the activity the capability was checked against.
+        self::validate_module_instance($context, $record->cmid);
         $userid = $record->userid;
         $cmid = $record->cmid;
 

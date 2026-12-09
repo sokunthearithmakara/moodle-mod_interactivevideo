@@ -51,6 +51,35 @@ class base_form extends \core_form\dynamic_form {
     }
 
     /**
+     * Submitted data, tied to the activity the capability was checked against.
+     *
+     * The form posts contextid, cmid, courseid, annotationid and the item id as hidden fields,
+     * so without this a caller with rights in one activity could save an interaction into, or
+     * overwrite one in, any other activity. Every content type form reads its data through here,
+     * including those that save the record themselves.
+     *
+     * @return \stdClass|null
+     */
+    public function get_data() {
+        global $CFG;
+        $data = parent::get_data();
+        if (!$data) {
+            return $data;
+        }
+        require_once($CFG->dirroot . '/mod/interactivevideo/locallib.php');
+        $context = $this->get_context_for_dynamic_submission();
+        $cm = \interactivevideo_util::get_context_cm($context);
+        if (!empty($data->id)) {
+            \interactivevideo_util::require_item_in_context($data->id, $context);
+        }
+        $data->contextid = $context->id;
+        $data->cmid = $cm->id;
+        $data->courseid = $cm->course;
+        $data->annotationid = $cm->instance;
+        return $data;
+    }
+
+    /**
      * Sets data for dynamic submission
      */
     public function set_data_for_dynamic_submission(): void {

@@ -41,6 +41,7 @@ switch ($action) {
         echo json_encode(interactivevideo_util::get_all_activitytypes(optional_param('fromview', 0, PARAM_INT)));
         break;
     case 'format_text':
+        require_capability('mod/interactivevideo:view', $context);
         $text = required_param('text', PARAM_RAW);
         echo interactivevideo_util::format_content($text, 1, $contextid);
         break;
@@ -89,7 +90,13 @@ switch ($action) {
     case 'get_items':
         require_capability('mod/interactivevideo:view', $context);
         $id = required_param('id', PARAM_INT);
-        $annotations = interactivevideo_util::get_items($id, $contextid);
+        // The import dialog lists another activity's interactions, which needs edit rights there.
+        $itemscm = get_coursemodule_from_instance('interactivevideo', $id, 0, false, MUST_EXIST);
+        $itemscontext = context_module::instance($itemscm->id);
+        if ($itemscontext->id != $context->id) {
+            require_capability('mod/interactivevideo:edit', $itemscontext);
+        }
+        $annotations = interactivevideo_util::get_items($id, $itemscontext->id);
         $annotations = array_values($annotations);
         echo json_encode($annotations);
         break;
@@ -100,7 +107,7 @@ switch ($action) {
         echo json_encode($item);
         break;
     case 'copy_item':
-        require_capability('mod/interactivevideo:view', $context);
+        require_capability('mod/interactivevideo:edit', $context);
         $id = required_param('id', PARAM_INT);
         $timestamp = required_param('timestamp', PARAM_FLOAT);
         $item = interactivevideo_util::copy_item($id, $contextid, $timestamp);
@@ -120,7 +127,7 @@ switch ($action) {
     case 'delete_item':
         require_capability('mod/interactivevideo:edit', $context);
         $id = required_param('id', PARAM_INT);
-        $deleteditem = $DB->get_record('interactivevideo_items', ['id' => $id], 'id, annotationid, advanced', IGNORE_MISSING);
+        $deleteditem = interactivevideo_util::require_item_in_context($id, $context);
         $DB->delete_records('interactivevideo_items', ['id' => $id]);
         $logs = $DB->get_records('interactivevideo_log', ['annotationid' => $id]);
         $fs = get_file_storage();
@@ -145,9 +152,9 @@ switch ($action) {
             $DB->delete_records('interactivevideo_log', ['annotationid' => $id]);
         }
         $cache = cache::make('mod_interactivevideo', 'iv_items_by_cmid');
-        $cache->delete($cmid);
+        $cache->delete($deleteditem->annotationid);
         // An interaction that fed outcomes leaves ratings behind that no longer add up.
-        if ($deleteditem && \mod_interactivevideo\local\outcome_mapping::parse_mapping($deleteditem)) {
+        if (\mod_interactivevideo\local\outcome_mapping::parse_mapping($deleteditem)) {
             \mod_interactivevideo\local\outcome_mapping::queue_backfill('interactivevideo', (int) $deleteditem->annotationid);
         }
         echo $id;
@@ -202,8 +209,13 @@ switch ($action) {
         require_capability('mod/interactivevideo:viewreport', $context);
         $groupid = required_param('groupid', PARAM_INT);
         $cmid = required_param('cmid', PARAM_INT);
-        $ctxid = required_param('ctxid', PARAM_INT);
-        $courseid = required_param('courseid', PARAM_INT);
+        // The activity, course and course context all come from the checked context.
+        $reportcm = interactivevideo_util::validate_module_instance($context, $cmid);
+        $courseid = (int) $reportcm->course;
+        $ctxid = context_course::instance($courseid)->id;
+        if ($groupid > 0 && !$DB->record_exists('groups', ['id' => $groupid, 'courseid' => $courseid])) {
+            throw new moodle_exception('invalidgroupid', 'error');
+        }
         echo json_encode(array_values(interactivevideo_util::get_report_data_by_group($cmid, $groupid, $ctxid, $courseid)));
         break;
     case 'get_log':
@@ -215,6 +227,9 @@ switch ($action) {
         );
         $cmid = required_param('cm', PARAM_INT);
         $annotationid = required_param('annotationid', PARAM_INT);
+        // Logs store the instance id in cmid; both ids must belong to this activity.
+        interactivevideo_util::validate_module_instance($context, $cmid);
+        interactivevideo_util::require_item_in_context($annotationid, $context);
         $log = interactivevideo_util::get_log($userid, $cmid, $annotationid, $contextid);
         echo json_encode($log);
         break;
@@ -291,13 +306,13 @@ switch ($action) {
         break;
     case 'get_taught_courses':
         require_capability('mod/interactivevideo:edit', $context);
-        $userid = required_param('userid', PARAM_INT);
-        $courses = interactivevideo_util::get_taught_courses($userid);
+        $courses = interactivevideo_util::get_taught_courses($USER->id);
         echo json_encode($courses);
         break;
     case 'get_cm_by_courseid':
         require_capability('mod/interactivevideo:edit', $context);
         $courseid = required_param('courseid', PARAM_INT);
+        require_capability('mod/interactivevideo:edit', context_course::instance($courseid));
         $cms = interactivevideo_util::get_cm_by_courseid($courseid);
         echo json_encode($cms);
         break;
@@ -425,13 +440,22 @@ switch ($action) {
         require_capability('mod/interactivevideo:edit', $context);
         $defaults = required_param('defaults', PARAM_TEXT);
         $defaults = json_decode($defaults, true);
-        $saved = interactivevideo_util::save_defaults($defaults, $contextid);
+        $defaultscourseid = (int) $context->get_course_context()->instanceid;
+        $defaults = array_map(function ($default) use ($defaultscourseid) {
+            $default = (array) $default;
+            $default['courseid'] = $defaultscourseid;
+            return $default;
+        }, is_array($defaults) ? $defaults : []);
+        $saved = interactivevideo_util::save_defaults($defaults);
         echo json_encode($saved);
         break;
     case 'delete_default':
         require_capability('mod/interactivevideo:manage', $context);
         $courseid = required_param('courseid', PARAM_INT);
         $type = required_param('type', PARAM_TEXT);
+        if ($courseid != $context->get_course_context()->instanceid) {
+            throw new moodle_exception('invalidcourseid', 'error');
+        }
         interactivevideo_util::delete_default($courseid, $type);
         echo json_encode(['status' => 'success', 'type' => $type]);
         break;
