@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.1] - 2026-12-10
+### Security
+- Editor requests are tied to the activity they were authorised for. Getting, copying, quick-editing and deleting interactions, their logs, the XP override and the report only reach records of that activity, and groups of its course. Copying needs the edit capability; listing another activity's interactions (the Import dialog) needs it in that activity.
+- The interaction form and Upload take the activity, course and context from the page, so they can no longer save into, or overwrite an interaction of, another activity.
+- Import and Paste copy the stored originals, need edit rights in the activity they come from, and keep only the title and timestamp from the request.
+- Course defaults are saved and deleted for the course of the page only; the Import dialog lists the current user's courses, and only activities of courses they can edit.
+
 ## [2.5] - 2026-11-27
 ### Added
 - New appearance setting: Video watermark. Shows text over the video in a corner, in the format `text|color|opacity|size%|position`. The text scales with the video width, stays on the picture when the video is letterboxed (including fullscreen), lets clicks through, and can include the viewer's details with {fullname}, {firstname}, {lastname}, {username}, {email} and {idnumber}.
