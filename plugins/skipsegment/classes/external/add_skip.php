@@ -48,8 +48,12 @@ class add_skip extends external_api {
 
     /**
      * Implementation of web service ivplugin_skipsegment_add_skip
-     * @param string $skipdata The data of the skip segment
-     * @param int $contextid The context id of the skip segment
+     *
+     * The activity comes from the checked context. From skipdata only the annotationid, the start
+     * (timestamp), the end (title) and hascompletion are used; every other field is set on the server.
+     *
+     * @param string $skipdata JSON with annotationid, timestamp, title (end time) and hascompletion
+     * @param int $contextid The context id of the activity
      * @return array
      */
     public static function execute($skipdata, $contextid) {
@@ -60,24 +64,49 @@ class add_skip extends external_api {
             'contextid' => $contextid,
         ]);
 
-        require_login();
-        $context = \context::instance_by_id($contextid);
+        $context = \context::instance_by_id($params['contextid'], MUST_EXIST);
+        if ($context->contextlevel != CONTEXT_MODULE) {
+            throw new \invalid_parameter_exception('contextid must be an activity context');
+        }
         self::validate_context($context);
         require_capability('mod/interactivevideo:edit', $context);
 
-        $data = json_decode($skipdata, true);
-        $courseid = $data['courseid'];
+        $cm = get_coursemodule_from_id('interactivevideo', $context->instanceid, 0, false, MUST_EXIST);
+        $input = json_decode($params['skipdata'], true);
+        if (!is_array($input) || clean_param($input['annotationid'] ?? 0, PARAM_INT) != $cm->instance) {
+            throw new \invalid_parameter_exception('annotationid does not match the activity context');
+        }
+
+        $data = [
+            'title' => clean_param($input['title'] ?? 0, PARAM_FLOAT),
+            'timestamp' => clean_param($input['timestamp'] ?? 0, PARAM_FLOAT),
+            'hascompletion' => empty($input['hascompletion']) ? 0 : 1,
+            'intg1' => 1,
+            'intg2' => 1,
+            'advanced' => json_encode([
+                'visiblebeforecompleted' => '1',
+                'visibleaftercompleted' => null,
+                'clickablebeforecompleted' => '1',
+                'clickableaftercompleted' => null,
+                'replaybehavior' => '1',
+            ]),
+        ];
         $defaults = $DB->get_record(
             'interactivevideo_defaults',
-            ['courseid' => $courseid, 'type' => 'skipsegment'],
+            ['courseid' => $cm->course, 'type' => 'skipsegment'],
             'advanced',
             IGNORE_MISSING
         );
         if ($defaults) {
             $data['advanced'] = $defaults->advanced;
         }
+        $data['contextid'] = $context->id;
+        $data['cmid'] = $cm->id;
+        $data['courseid'] = $cm->course;
+        $data['annotationid'] = $cm->instance;
+        $data['type'] = 'skipsegment';
         $data['timecreated'] = time();
-        $data['timemodified'] = time();
+        $data['timemodified'] = $data['timecreated'];
         $data['id'] = $DB->insert_record('interactivevideo_items', (object)$data);
         return [
             'data' => json_encode($data),

@@ -121,29 +121,16 @@ export default class SkipSegment extends Base {
      *
      * @param {Array} annotations - The list of current annotations.
      * @param {number} timestamp - The timestamp at which to add the annotation.
-     * @param {number} coursemodule - The course module ID.
      * @returns {Promise<void>} A promise that resolves when the annotation is added.
      */
-    async addAnnotation(annotations, timestamp, coursemodule) {
+    async addAnnotation(annotations, timestamp) {
         let self = this;
+        // The server sets the activity fields from the context.
         let data = {
             title: timestamp + 5 > this.end ? this.end : timestamp + 5,
             timestamp: timestamp,
-            contextid: M.cfg.contextid,
-            type: self.prop.name,
-            courseid: self.course,
-            cmid: coursemodule,
             annotationid: self.interaction,
-            intg1: 1,
-            intg2: 1,
             hascompletion: self.prop.hascompletion ? 1 : 0,
-            advanced: JSON.stringify({
-                "visiblebeforecompleted": "1",
-                "visibleaftercompleted": null,
-                "clickablebeforecompleted": "1",
-                "clickableaftercompleted": null,
-                "replaybehavior": "1",
-            }),
         };
         let ajax = await Ajax.call([{
             methodname: 'ivplugin_skipsegment_add_skip',
