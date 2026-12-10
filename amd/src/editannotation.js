@@ -2731,10 +2731,23 @@ export default {
             if (!e.detail || !active || active === document.body || active.closest('.modal')) {
                 return;
             }
-            if (active.matches('button, a[href], input[type="checkbox"], input[type="radio"]')) {
+            if (active.matches('button, a[href], input[type="checkbox"], input[type="radio"]')
+                || active.closest('#annotation-canvas')) {
                 active.blur();
             }
         }, true);
+
+        // A click on the video moves focus into the player's frame, where the page hears no key presses.
+        // The window loses focus then: take it back from the player, which still gets the click itself.
+        window.addEventListener('blur', function() {
+            setTimeout(() => {
+                const active = document.activeElement;
+                if (active && active.closest('#annotation-canvas')) {
+                    active.blur();
+                    window.focus();
+                }
+            }, 0);
+        });
 
         // Implement keyboard shortcuts.
         document.addEventListener('keydown', async function(e) {
