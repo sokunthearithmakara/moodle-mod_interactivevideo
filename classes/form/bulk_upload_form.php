@@ -135,16 +135,20 @@ class bulk_upload_form extends \core_form\dynamic_form {
         $cleaned = str_replace('&gt;', '>', $cleaned);
         $annotations = json_decode($cleaned);
         $newannotations = [];
+        // Interactions left out, by reason, so the editor can say what was not imported.
+        $skipped = ['single' => [], 'unavailable' => []];
         require_once($CFG->dirroot . '/mod/interactivevideo/locallib.php');
         // Add each annotation to the database.
         foreach ($annotations as $annotation) {
             if (in_array($annotation->type, $prevent)) {
-                // Skip this annotation.
+                // The activity already has the one interaction of this type it may have.
+                $skipped['single'][] = format_string($annotation->title ?? $annotation->type);
                 continue;
             }
             // The archive names its own types, so a bundle can carry interactions of a content
             // type this site may not use. Skip those rather than failing the whole import.
             if (!\interactivevideo_util::type_is_usable($annotation->type)) {
+                $skipped['unavailable'][] = format_string($annotation->title ?? $annotation->type);
                 continue;
             }
             $newannotation = $annotation;
@@ -223,6 +227,7 @@ class bulk_upload_form extends \core_form\dynamic_form {
         }
         $fs->delete_area_files($fromform->contextid, 'mod_interactivevideo', 'unpacked', $fromform->id);
         $fromform->new = $newannotations;
+        $fromform->skipped = $skipped;
         $fromform->annotations = $annotations;
 
         return $fromform;

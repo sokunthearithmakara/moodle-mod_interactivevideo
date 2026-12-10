@@ -2579,6 +2579,21 @@ export default {
             addNotification(M.util.get_string('annotationssavedasdefaults', 'mod_interactivevideo'), 'success');
         });
 
+        // Say which interactions an import left out, and why. Titles come from the server, already escaped.
+        const reportSkipped = (skipped) => {
+            if (!skipped) {
+                return;
+            }
+            if (skipped.unavailable && skipped.unavailable.length) {
+                addNotification(M.util.get_string('importskippedunavailable', 'mod_interactivevideo',
+                    skipped.unavailable.join(', ')), 'warning');
+            }
+            if (skipped.single && skipped.single.length) {
+                addNotification(M.util.get_string('importskippedsingle', 'mod_interactivevideo',
+                    skipped.single.join(', ')), 'warning');
+            }
+        };
+
         // Bulk upload.
         let ModalForm;
         $(document).on('click', '#annotation-list-bulk-upload', async function(e) {
@@ -2610,6 +2625,11 @@ export default {
                 let imported = e.detail.new;
                 // Check if the imported annotations are valid.
                 imported = imported.filter(x => contentTypes.find(y => y.name === x.type));
+                reportSkipped(e.detail.skipped);
+                if (imported.length == 0) {
+                    addNotification(M.util.get_string('interactionsnotimported', 'mod_interactivevideo'), 'danger');
+                    return;
+                }
                 annotations = annotations.concat(imported);
                 dispatchEvent('annotationupdated', {
                     annotations: annotations,
@@ -2659,13 +2679,28 @@ export default {
                 return;
             }
             copiedAnnotations = JSON.parse(copiedAnnotations);
+            const titleOf = (x) => $('<div>').text(x.formattedtitle || x.title || x.type).html();
+            const skipped = {single: [], unavailable: []};
+            // The server leaves out types this site cannot use; name them.
+            copiedAnnotations = copiedAnnotations.filter(x => {
+                if (contentTypes.find(y => y.name === x.type && !y.inactive)) {
+                    return true;
+                }
+                skipped.unavailable.push(titleOf(x));
+                return false;
+            });
             // Make sure we don't copy the interaction with allowmultiple false;
             copiedAnnotations = copiedAnnotations.filter(x => {
                 let allowmultiple = JSON.parse(x.prop).allowmultiple;
-                return allowmultiple || (!allowmultiple && !annotations.find(y => y.type == x.type));
+                if (allowmultiple || !annotations.find(y => y.type == x.type)) {
+                    return true;
+                }
+                skipped.single.push(titleOf(x));
+                return false;
             });
+            reportSkipped(skipped);
             if (copiedAnnotations.length == 0) {
-                addNotification(M.util.get_string('annotationscopied', 'mod_interactivevideo'), 'danger');
+                addNotification(M.util.get_string('interactionsnotimported', 'mod_interactivevideo'), 'danger');
                 return;
             }
             const fromCourse = copiedAnnotations[0].courseid;
