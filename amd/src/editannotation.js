@@ -2618,14 +2618,19 @@ export default {
             });
         });
 
+        // Turn the Paste button on or off.
+        const setPasteButton = (on) => {
+            const $paste = $('#annotation-list-bulk-paste');
+            $paste.prop('disabled', !on).toggleClass('btn-primary', on);
+            $paste.find('i').toggleClass('bi-clipboard', !on).toggleClass('bi-clipboard-fill', on);
+        };
+
         window.addEventListener('storage', function(e) {
             // Activate paste button on other tabs.
             e.stopImmediatePropagation();
             if (e.key === 'copiedAnnotations') {
-                // Activate paste button.
-                $('#annotation-list-bulk-paste').removeAttr('disabled');
-                $('#annotation-list-bulk-paste').addClass('btn-primary');
-                $('#annotation-list-bulk-paste').find('i').removeClass('bi-clipboard').addClass('bi-clipboard-fill');
+                // Turn Paste on when interactions are copied, and off when they are pasted.
+                setPasteButton(e.newValue !== null);
             }
         });
 
@@ -2694,6 +2699,9 @@ export default {
                 }
             });
             interactions = JSON.parse(interactions);
+            // The copied interactions are pasted: forget them, here and in the other tabs.
+            window.localStorage.removeItem('copiedAnnotations');
+            setPasteButton(false);
             // Add the imported annotations to the current annotations.
             annotations = annotations.concat(interactions);
             dispatchEvent('annotationupdated', {
