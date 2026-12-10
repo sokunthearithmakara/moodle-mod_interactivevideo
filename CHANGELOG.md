@@ -9,6 +9,23 @@ All notable changes to this project will be documented in this file.
 - Import and Paste copy the stored originals, need edit rights in the activity they come from, and keep only the title and timestamp from the request.
 - Course defaults are saved and deleted for the course of the page only; the Import dialog lists the current user's courses, and only activities of courses they can edit.
 
+### Interaction types
+Released alongside 2.5.1. Update these too.
+
+- **Skip Segment 1.2.1** (`ivplugin_skipsegment`, 2026121000), security: adding a skip segment saves into the activity of the page only. The activity, course and context come from the server, and only the start, end and completion setting from the request.
+- **Annotations 1.8.1** (`local_ivannotation`, 2026120900), security: adding an annotation canvas needs `mod/interactivevideo:edit` in the activity. Before, any logged-in user could add one to any activity and set any of its fields.
+- **Playlist 1.6.1** (`local_ivplaylist`, 2026121000), security: adding a playlist needs `mod/interactivevideo:edit` in the activity. The item's fields are set on the server.
+- **Analytics 1.4.2** (`local_ivanalytics`, 2026121001), security:
+  - Adding an analytics item needs `mod/interactivevideo:edit` in the activity.
+  - Viewing progress is saved for the current user and activity only.
+  - Reading another user's latest progress needs `mod/interactivevideo:viewreport`.
+- **Form 1.7.2** (`local_ivform`, 2026121002), security: downloading submission files needs access to the activity. Another user's submission needs `mod/interactivevideo:viewreport`. Folder and zip names are cleaned.
+- **PDF viewer 1.5.1** (`local_ivpdfviewer`, 2026121000), fixed: editing a PDF viewer opens with its stored PDF and audio files, so saving no longer fails with "Required" unless the PDF is uploaded again. Also in Flexbook.
+- **Audio track 1.2.1** (`local_ivaudiotrack`, 2026121000), **Quiz 1.3.1** (`local_ivquiz`, 2026121000) and **Video track 1.4.1** (`local_ivvideotrack`, 20261210000), fixed:
+  - Saving one of these went through the user's draft area 0. Its files stayed there and were copied onto the next Audio track, Quiz or Video track saved within about 4 days.
+  - Each save now uses its own empty draft area, so an item keeps exactly the files its content links to. The Quiz fix also covers Flexbook.
+  - Items saved before this update may still hold extra files that nothing displays.
+
 ## [2.5] - 2026-11-27
 ### Added
 - New appearance setting: Video watermark. Shows text over the video in a corner, in the format `text|color|opacity|size%|position`. The text scales with the video width, stays on the picture when the video is letterboxed (including fullscreen), lets clicks through, and can include the viewer's details with {fullname}, {firstname}, {lastname}, {username}, {email} and {idnumber}.
