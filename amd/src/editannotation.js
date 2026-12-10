@@ -2728,10 +2728,12 @@ export default {
 
         // The shortcuts below only run while nothing has focus. A mouse click on a button, checkbox or link
         // leaves focus on it, so take it off again; keyboard users (detail 0) keep their focus. Dialogs are
-        // left alone. This listens in the capture phase because some click handlers stop propagation.
+        // left alone, and so are popover buttons: Moodle shows a popover only while its button has focus.
+        // This listens in the capture phase because some click handlers stop propagation.
         window.addEventListener('click', function(e) {
             const active = document.activeElement;
-            if (!e.detail || !active || active === document.body || active.closest('.modal')) {
+            if (!e.detail || !active || active === document.body || active.closest('.modal')
+                || active.matches('[data-bs-toggle="popover"], [data-toggle="popover"]')) {
                 return;
             }
             if (active.matches('button, a[href], input[type="checkbox"], input[type="radio"]')
