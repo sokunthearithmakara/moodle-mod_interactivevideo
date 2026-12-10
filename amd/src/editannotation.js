@@ -2437,6 +2437,24 @@ export default {
             }
         });
 
+        // Ctrl/Cmd + click on an interaction selects it, turning bulk editing on if needed. This listens in
+        // the capture phase so that it runs before the row's own handlers (open, seek, edit...).
+        $annotationlist[0].addEventListener('click', function(e) {
+            if (!(e.ctrlKey || e.metaKey) || e.button !== 0) {
+                return;
+            }
+            const $row = $(e.target).closest('tr.annotation');
+            if (!$row.length || $(e.target).closest('.form-check, input, textarea, select, [data-field]').length) {
+                return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            if (!$('#annotation-list-bulk-edit').hasClass('active')) {
+                $('#annotation-list-bulk-edit').trigger('click');
+            }
+            $row.find('.form-check-input').trigger('click');
+        }, true);
+
         $(document).on('click', '#annotation-list-bulk-delete', async function(e) {
             e.preventDefault();
             let ids = [];
