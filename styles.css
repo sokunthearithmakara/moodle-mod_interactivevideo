@@ -4843,6 +4843,31 @@ body:has(.interactivevideo-card) #format_tiles_overlay {
     container-name: message;
 }
 
+/* An opened interaction gets focus. Replace the browser's outline with a ring that follows the rounded
+   corners. It is drawn inside the card, over the header and content, because the bottom card's container
+   clips anything outside it and the header covers the card's own outline. Popups are Moodle dialogs,
+   which have their own focus ring. */
+.path-mod-interactivevideo #message:is([data-placement="bottom"], [data-placement="side"],
+[data-placement="inline"]):focus {
+    outline: 0;
+}
+
+/* The ring below is placed against the interaction itself; the one in the drawer is not positioned yet. */
+.path-mod-interactivevideo #message[data-placement="side"] {
+    position: relative;
+}
+
+.path-mod-interactivevideo #message:is([data-placement="bottom"], [data-placement="side"],
+[data-placement="inline"]):focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--bs-primary);
+    pointer-events: none;
+}
+
 @container message (max-width: 900px) {
     [dir="ltr"] .path-mod-interactivevideo #message[data-placement] #completiontoggle span {
         display: none !important;
