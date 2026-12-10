@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - Editor: keyboard shortcuts stopped working after clicking the video, a button or a checkbox, until you clicked an empty area.
+- Editor: after copying interactions, reopening the editor of the same activity left the keyboard shortcuts, Paste and the clean-up after deleting interactions not working.
 
 ### Security
 - Editor requests are tied to the activity they were authorised for. Getting, copying, quick-editing and deleting interactions, their logs, the XP override and the report only reach records of that activity, and groups of its course. Copying needs the edit capability; listing another activity's interactions (the Import dialog) needs it in that activity.

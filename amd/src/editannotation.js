@@ -2630,13 +2630,16 @@ export default {
         });
 
         // Activate paste button on page load if there are copied annotations.
-        let copiedAnnotations = window.localStorage.getItem('copiedAnnotations');
-        if (copiedAnnotations !== null) {
-            // Don't activate if the same cm.
-            copiedAnnotations = JSON.parse(copiedAnnotations);
-            if (copiedAnnotations[0].cmid == coursemodule) {
-                return;
-            }
+        // Not if they were copied from this activity. Only skip the button here: returning would end the
+        // setup and leave out everything below it, the keyboard shortcuts included.
+        let copiedAnnotations = null;
+        try {
+            copiedAnnotations = JSON.parse(window.localStorage.getItem('copiedAnnotations'));
+        } catch (e) {
+            copiedAnnotations = null;
+        }
+        if (Array.isArray(copiedAnnotations) && copiedAnnotations.length
+            && copiedAnnotations[0].cmid != coursemodule) {
             // Activate paste button.
             $('#annotation-list-bulk-paste').removeAttr('disabled');
             $('#annotation-list-bulk-paste').addClass('btn-primary');
