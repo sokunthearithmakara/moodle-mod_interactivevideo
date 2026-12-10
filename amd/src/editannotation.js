@@ -2723,6 +2723,19 @@ export default {
             }, 1000);
         });
 
+        // The shortcuts below only run while nothing has focus. A mouse click on a button, checkbox or link
+        // leaves focus on it, so take it off again; keyboard users (detail 0) keep their focus. Dialogs are
+        // left alone. This listens in the capture phase because some click handlers stop propagation.
+        window.addEventListener('click', function(e) {
+            const active = document.activeElement;
+            if (!e.detail || !active || active === document.body || active.closest('.modal')) {
+                return;
+            }
+            if (active.matches('button, a[href], input[type="checkbox"], input[type="radio"]')) {
+                active.blur();
+            }
+        }, true);
+
         // Implement keyboard shortcuts.
         document.addEventListener('keydown', async function(e) {
             // Ignore spacebar when focus is on an input, textarea, or button
