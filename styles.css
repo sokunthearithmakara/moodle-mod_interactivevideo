@@ -4834,8 +4834,17 @@ body:has(.interactivevideo-card) #format_tiles_overlay {
     line-height: 25px;
 }
 
+/* With an interaction shown below it, the video is no wider than that interaction. This only narrows it:
+   it keeps the page's own limits, so the video stays inside the page and clear of the floating toolbar. */
 #page-mod-interactivevideo-view:has(#message[data-placement=bottom]) #wrapper {
-    max-width: 1100px;
+    max-width: min(1100px, 100%);
+}
+
+@media (min-width: 992px) {
+    #page-mod-interactivevideo-view:has(#message[data-placement=bottom]):where(.distraction-free:not(.embed-mode):not(
+    .hassidebar):has(#toolbar .btn:not(.d-none))) :is(#wrapper:where(:not(.fullscreen)), #annotation-content) {
+        max-width: min(1100px, calc(100% - 128px));
+    }
 }
 
 .path-mod-interactivevideo #message[data-placement] {
