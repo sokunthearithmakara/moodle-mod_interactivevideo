@@ -35,6 +35,15 @@ $context = context::instance_by_id($contextid);
 require_sesskey();
 require_login();
 
+// The editor and many interaction types send the course context with the activity's cmid. Work in
+// that activity's context instead, so the capability checks and the item lookups below, which are
+// scoped to the activity, see the activity. The cmid must be an Interactive Video in that course.
+if ($context->contextlevel == CONTEXT_COURSE && $cmid) {
+    $requestcm = get_coursemodule_from_id('interactivevideo', $cmid, $context->instanceid, false, MUST_EXIST);
+    $context = context_module::instance($requestcm->id);
+    $contextid = $context->id;
+}
+
 switch ($action) {
     case 'get_all_contenttypes':
         require_capability('mod/interactivevideo:view', $context);
