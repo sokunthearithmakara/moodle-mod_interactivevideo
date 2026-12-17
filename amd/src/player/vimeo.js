@@ -255,7 +255,7 @@ class Vimeo {
             chapters: showControls ? 1 : 0,
             interactive_markers: showControls ? 1 : 0,
             vimeo_logo: 0,
-            quality: '360p',
+            initial_quality: '360p',
         });
 
         let ready = false;
