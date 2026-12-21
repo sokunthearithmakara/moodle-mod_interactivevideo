@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.5.3] - 2026-12-21
+### Changed
+- Added Referer header ($CFG->wwwroot) in remote_fetcher::fetch; effectively, fixed thumbnail issue on Vimeo video with restricted domains.
+
 ## [2.5.1] - 2026-12-10
 ### Added
 - Editor: Ctrl/Cmd + click on an interaction in the list selects it, switching bulk editing on if it is off. It no longer opens or plays the interaction.

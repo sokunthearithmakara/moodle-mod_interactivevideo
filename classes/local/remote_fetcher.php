@@ -318,6 +318,7 @@ class remote_fetcher {
         // tags, so the request must not insist on JSON: doing so makes the HTML providers
         // content-negotiate down to a short error document instead of the page.
         $curl->setHeader('Accept: application/json, text/html;q=0.9, */*;q=0.8');
+        $curl->setHeader('Referer: ' . $CFG->wwwroot);
         $response = $curl->get($url, [], [
             'CURLOPT_TIMEOUT' => self::TIMEOUT,
             'CURLOPT_CONNECTTIMEOUT' => self::TIMEOUT,
